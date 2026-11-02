@@ -149,7 +149,8 @@ Must print `True 2.2.0+cu121`. If it prints `False`, stop — see §7.
 Detached, so closing your laptop or losing Wi-Fi does not kill it:
 
 ```bash
-nohup env PYTHONHASHSEED=0 python main.py --run-id full_v3 > outputs/full_v3.log 2>&1 &
+mkdir -p outputs/full_v3
+nohup env PYTHONHASHSEED=0 python main.py --run-id full_v3 > outputs/full_v3/full_v3.log 2>&1 &
 ```
 
 `nohup` is used because **tmux is not installed** on this machine. If you can
@@ -159,7 +160,7 @@ with `nohup` you can only read the log.
 ### 3.4 Watch
 
 ```bash
-tail -f outputs/full_v3.log      # Ctrl-C is safe, the job keeps running
+tail -f outputs/full_v3/full_v3.log      # Ctrl-C is safe, the job keeps running
 ```
 
 Check it is alive:
@@ -191,30 +192,39 @@ between processes and no two runs are comparable.
 
 ## 5. Results
 
-Everything lands in `outputs/`, suffixed by `--run-id`:
+Each run writes its own directory under `outputs/`:
 
-| File | What it is |
-|---|---|
-| `run_<id>.json` | config, seed, git SHA, environment, **all metrics** |
-| `loss_<id>.csv` | chunk, epoch, subgraphs, loss |
-| `confusion_matrix_<id>.png` | the plot |
-| `model_<id>.pt`, `log_<id>.pt` | trained weights |
-| `<id>.log` | full console transcript |
+```
+outputs/full_v3/
+  run_full_v3.json             config, seed, git SHA, environment, all metrics
+  loss_full_v3.csv             chunk, epoch, subgraphs, loss
+  confusion_matrix_full_v3.png the plot
+  model_full_v3.pt             encoder weights
+  log_full_v3.pt               classifier weights
+  full_v3.log                  console transcript
+```
+
+One directory per run means a run can be copied, archived or deleted as a unit,
+and `scp -r` keeps the structure intact.
 
 Quick look without copying anything:
 
 ```bash
 python -c "
-import json; m = json.load(open('outputs/run_full_v3.json'))
+import json; m = json.load(open('outputs/full_v3/run_full_v3.json'))
 print(json.dumps(m['metrics'], indent=2)); print(m['env'])"
 ```
 
 Confirm it used the GPU — look for `'device': 'cuda:0'` and `'dgl_cuda': True`.
 
-Copy everything back (**PowerShell on Windows**):
+Copy back (**PowerShell on Windows**):
 
 ```powershell
-scp -P 2003 -r "darchiny@192.168.1.12:~/negsc-fraud-detection/outputs" "D:\AnomalyDetection_Lab\negsc-fraud-detection\outputs_lab"
+# one run
+scp -P 2003 -r "darchiny@192.168.1.12:~/negsc-fraud-detection/outputs/full_v3" "D:/AnomalyDetection_Lab/negsc-fraud-detection/outputs/"
+
+# everything
+scp -P 2003 -r "darchiny@192.168.1.12:~/negsc-fraud-detection/outputs" "D:/AnomalyDetection_Lab/negsc-fraud-detection/outputs_lab"
 ```
 
 ---

@@ -43,6 +43,10 @@ checkpoints/*
 # Metrics, loss curves, confusion matrices and manifests for every run.
 # Kept locally as the audit trail; regenerated per run.
 outputs/
+# Copies pulled back from the lab server by scp land here under a different
+# name; they are the same regenerable artifacts and must not be pushed either.
+outputs_lab/
+outputs_*/
 runs/
 
 # --- Logs -----------------------------------------------------------------
