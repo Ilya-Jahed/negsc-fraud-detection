@@ -55,8 +55,8 @@ def test_same_seed_same_loss(fixture_csv, tmp_path):
     main.main(ARGS + ["--data", str(fixture_csv),
                       "--run-id", "det_b", "--out-dir", str(tmp_path)])
 
-    a = _losses(tmp_path / "loss_det_a.csv")
-    b = _losses(tmp_path / "loss_det_b.csv")
+    a = _losses(tmp_path / "det_a" / "loss_det_a.csv")
+    b = _losses(tmp_path / "det_b" / "loss_det_b.csv")
     assert len(a) == len(b) == 3
     assert a == b, f"seeded runs diverged:\n  {a}\n  {b}"
 
@@ -70,8 +70,8 @@ def test_different_seed_different_loss(fixture_csv, tmp_path):
     main.main(other + ["--data", str(fixture_csv),
                        "--run-id", "det_seed99", "--out-dir", str(tmp_path)])
 
-    a = _losses(tmp_path / "loss_det_seed11.csv")
-    b = _losses(tmp_path / "loss_det_seed99.csv")
+    a = _losses(tmp_path / "det_seed11" / "loss_det_seed11.csv")
+    b = _losses(tmp_path / "det_seed99" / "loss_det_seed99.csv")
     assert a != b, "different seeds produced identical losses -- seed is not reaching the model"
 
 
@@ -89,8 +89,8 @@ def test_cross_process_reproducible(fixture_csv, tmp_path):
         proc = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True)
         assert proc.returncode == 0, f"{run_id} failed:\n{proc.stdout}\n{proc.stderr}"
 
-    a = _losses(tmp_path / "loss_xproc_a.csv")
-    b = _losses(tmp_path / "loss_xproc_b.csv")
+    a = _losses(tmp_path / "xproc_a" / "loss_xproc_a.csv")
+    b = _losses(tmp_path / "xproc_b" / "loss_xproc_b.csv")
     assert a == b, f"cross-process runs diverged:\n  {a}\n  {b}"
 
 

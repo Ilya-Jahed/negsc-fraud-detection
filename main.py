@@ -187,7 +187,10 @@ def main(argv=None):
     sample_frac = 1.0 if args.sample_frac is None else args.sample_frac
 
     run_id = args.run_id or time.strftime("run_%Y%m%d_%H%M%S")
-    os.makedirs(args.out_dir, exist_ok=True)
+    # One directory per run: artifacts of a single run stay together, and a
+    # copy pulled back from another machine keeps its structure.
+    run_dir = os.path.join(args.out_dir, run_id)
+    os.makedirs(run_dir, exist_ok=True)
 
     print(f"[run] id={run_id} variant={args.variant} device={DEVICE} "
           f"seed={args.seed} legacy_order={args.legacy_order} "
@@ -283,10 +286,10 @@ def main(argv=None):
         # Without this, a failure there loses every chunk trained so far --
         # which is what happened on the first full run.
         torch.save(model.state_dict(),
-                   os.path.join(args.out_dir, f"model_{run_id}.pt"))
+                   os.path.join(run_dir, f"model_{run_id}.pt"))
 
     # Training is finished; record its log now rather than after predict.
-    write_loss_log(os.path.join(args.out_dir, f"loss_{run_id}.csv"), loss_log)
+    write_loss_log(os.path.join(run_dir, f"loss_{run_id}.csv"), loss_log)
 
     # -- predict ---------------------------------------------------------
     metrics = {}
@@ -313,13 +316,13 @@ def main(argv=None):
         test_lbls_decoded, preds_decoded = predict.decode_labels(
             label_encoder, test_lbls, preds)
 
-        cm_path = os.path.join(args.out_dir, f"confusion_matrix_{run_id}.png")
+        cm_path = os.path.join(run_dir, f"confusion_matrix_{run_id}.png")
         metrics = predict.evaluate(test_lbls_decoded, preds_decoded,
                                    save_path=cm_path)
 
         # model_<id>.pt was already written after training; only the
         # downstream classifier is new here.
-        torch.save(log.state_dict(), os.path.join(args.out_dir, f"log_{run_id}.pt"))
+        torch.save(log.state_dict(), os.path.join(run_dir, f"log_{run_id}.pt"))
 
     # -- manifest --------------------------------------------------------
     elapsed = round(time.time() - t_start, 1)
@@ -345,7 +348,7 @@ def main(argv=None):
         metrics=metrics,
         elapsed_sec=elapsed,
     )
-    manifest_path = os.path.join(args.out_dir, f"run_{run_id}.json")
+    manifest_path = os.path.join(run_dir, f"run_{run_id}.json")
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
 

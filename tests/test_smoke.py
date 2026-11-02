@@ -40,7 +40,7 @@ def test_end_to_end(fixture_csv, tmp_path):
         "--out-dir", str(tmp_path),
     ])
 
-    manifest_path = tmp_path / f"run_{run_id}.json"
+    manifest_path = tmp_path / run_id / f"run_{run_id}.json"
     assert manifest_path.exists(), "run manifest not written"
     manifest = json.loads(manifest_path.read_text())
 
@@ -56,10 +56,10 @@ def test_end_to_end(fixture_csv, tmp_path):
     assert "macro_f1" in metrics and "weighted_f1" in metrics
     assert set(metrics["per_class"]) == set(ATTACKS)
 
-    assert (tmp_path / f"loss_{run_id}.csv").exists()
-    assert (tmp_path / f"model_{run_id}.pt").exists()
-    assert (tmp_path / f"log_{run_id}.pt").exists()
-    assert (tmp_path / f"confusion_matrix_{run_id}.png").exists()
+    assert (tmp_path / run_id / f"loss_{run_id}.csv").exists()
+    assert (tmp_path / run_id / f"model_{run_id}.pt").exists()
+    assert (tmp_path / run_id / f"log_{run_id}.pt").exists()
+    assert (tmp_path / run_id / f"confusion_matrix_{run_id}.png").exists()
 
 
 def test_rejects_empty_graph(fixture_csv, tmp_path):
@@ -85,7 +85,7 @@ def test_dense_and_sparse_adjacency_agree(fixture_csv, tmp_path):
         main.main(BASE + ["--data", str(fixture_csv), "--log-every", "1",
                           "--skip-predict", "--run-id", tag,
                           "--out-dir", str(tmp_path)] + extra)
-        with open(tmp_path / f"loss_{tag}.csv", newline="", encoding="utf-8") as f:
+        with open(tmp_path / tag / f"loss_{tag}.csv", newline="", encoding="utf-8") as f:
             return [float(r["loss"]) for r in csv.DictReader(f)]
 
     sparse = run("adj_sparse", [])
