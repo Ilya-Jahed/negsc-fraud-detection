@@ -161,6 +161,26 @@ subgraphs. On real data it returns ~50 (V13), and the step costs 1–3 s.
 The app hits the same wall: **393 MB at 10k flows, 1.51 GB at 20k**. The O(E) gather
 in §6.4 lifts both ceilings.
 
+### 2.5 Measured metric stability (4 seeds)
+
+Recorded here because it decides what may be claimed, not just what was measured.
+Full detail in `RESULTS.md` §3.
+
+| Metric | Mean ± sd | CV | Status |
+|---|---|---|---|
+| Weighted recall / F1 / accuracy | 94.92% ± 0.54 | **0.6%** | stable — quotable |
+| DDoS, DoS, Reconnaissance F1 | 96.37 / 94.54 / 88.52 ± ≤1.7 | ≤1.9% | stable — quotable |
+| Macro F1 | 73.05% ± 6.36 | **8.7%** | unstable — always report the spread |
+| Benign F1 | 62.07% ± 27.08 | **44%** | unstable — no claim possible |
+| Theft F1 | 23.76% ± 23.49 | **99%** | unstable — no claim possible |
+
+Macro F1 varies 14× more (relatively) than weighted F1, because it weights Benign
+and Theft as heavily as DDoS with its 328,938 edges.
+
+**Consequence for every later phase:** quote weighted recall/F1 as the headline and
+macro F1 only with its spread. A single-run macro F1 is not a result. This applies
+to the firewall ablation and to any app benchmark.
+
 ---
 
 ## 3. Acceptance contract — what "reproduces" means
