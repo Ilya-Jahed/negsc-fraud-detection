@@ -47,13 +47,13 @@ echo
 
 for SEED in "${SEEDS[@]}"; do
   RUN_ID="seed_${SEED}"
-  if [ -f "outputs/run_${RUN_ID}.json" ]; then
-    echo "[skip] ${RUN_ID} already has a manifest -- delete it to rerun"
+  if [ -f "outputs/${RUN_ID}/run_${RUN_ID}.json" ]; then
+    echo "[skip] ${RUN_ID} already has a manifest -- delete the directory to rerun"
     continue
   fi
+  mkdir -p "outputs/${RUN_ID}"
   echo "--- ${RUN_ID} ($(date +%H:%M:%S)) ---"
-  python main.py --seed "${SEED}" --run-id "${RUN_ID}" --log-every 25 \
-    2>&1 | tee "outputs/${RUN_ID}.log"
+  python main.py --seed "${SEED}" --run-id "${RUN_ID}" --log-every 25 2>&1 | tee "outputs/${RUN_ID}/${RUN_ID}.log"
   echo "--- ${RUN_ID} finished ($(date +%H:%M:%S)) ---"
   echo
 done
@@ -62,10 +62,10 @@ echo "=== summary ==="
 python - <<'PY'
 import json, statistics, glob, os
 
-runs = [("full_v3", "outputs/run_full_v3.json")]
-for path in sorted(glob.glob("outputs/run_seed_*.json"),
-                   key=lambda p: int(os.path.basename(p).split("_")[-1].split(".")[0])):
-    runs.append((os.path.basename(path)[4:-5], path))
+runs = [("full_v3", "outputs/full_v3/run_full_v3.json")]
+for path in sorted(glob.glob("outputs/seed_*/run_seed_*.json"),
+                   key=lambda p: int(os.path.dirname(p).split("_")[-1])):
+    runs.append((os.path.basename(os.path.dirname(path)), path))
 
 rows, missing = [], []
 for name, path in runs:
