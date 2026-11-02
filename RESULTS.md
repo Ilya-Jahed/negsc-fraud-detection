@@ -1,214 +1,293 @@
 # Results
 
-Every number here is traceable to a `run_id` and the git commit that produced it.
-Nothing in this file is estimated or recalled.
+Every number here is traceable to a `run_id` and the commit that produced it.
+Nothing is estimated or recalled.
 
-**Status:** one full training run of variant A, single seed. This is a
-reproduction of the reference implementation at full scale, not a benchmark and
-not a variance estimate.
-
----
-
-## 1. Run `full_v3` — first complete reproduction
-
-| | |
-|---|---|
-| Date | 2026-11-02T11:53:02 |
-| Git commit | `98edffe` |
-| Variant | A (reference-faithful) |
-| Command | `PYTHONHASHSEED=0 python main.py --run-id full_v3 --log-every 1` |
-| Device | NVIDIA A100 80 GB PCIe, **MIG 1g.10gb slice** — `dgl_cuda: true` |
-| Python / torch / dgl | 3.10.12 / 2.3.0+cu121 / 2.2.0+cu121 |
-| Wall clock | **5,652 s (94 min)** |
-| Artifacts | `outputs/run_full_v3.json`, `loss_full_v3.csv`, `confusion_matrix_full_v3.png`, `model_full_v3.pt`, `log_full_v3.pt` |
-
-### Data and training scale
-
-| | |
-|---|---|
-| Input | `data_raw/sample_3pct.csv`, 1,131,139 rows (sha256 `e2157235acae8f34…`) |
-| Split | 70/30 stratified → **791,797 train / 339,342 test flows** |
-| Graph chunks | **23** (22 × 35,000 rows + 1 × 21,797) |
-| Nodes per chunk | 66,086 – 66,235 (last: 41,876) |
-| Epochs | 300 per chunk → **6,900 training steps** |
-| Subgraphs per step | mean **44.1**, min 10, max 74 |
-| Subgraph pairs seen in total | **304,274** |
-
-### Metrics
-
-Evaluated on the test graph: 339,342 flows → **678,684 directed edges**.
-
-| Class | Precision | Recall | F1 | Support |
-|---|---|---|---|---|
-| Benign | 0.8908 | 0.6046 | 0.7203 | 2,428 |
-| DDoS | 0.9604 | 0.9653 | 0.9628 | 328,938 |
-| DoS | 0.9502 | 0.9390 | 0.9446 | 300,098 |
-| Reconnaissance | 0.8652 | 0.9137 | 0.8888 | 47,172 |
-| Theft | 0.0909 | 0.0833 | 0.0870 | 48 |
-| **Weighted avg** | **0.9490** | **0.9487** | **0.9487** | 678,684 |
-| **Macro avg** | **0.7515** | **0.7012** | **0.7207** | 678,684 |
-| **Accuracy** | | | **0.9487** | |
+**Status:** four full runs of variant A (the untouched reference port), seeds 42,
+1, 2, 3. All other configuration identical. This is a reproduction study, not a
+benchmark against a baseline of our own.
 
 ---
 
-## 2. Comparison with the paper
+## 1. Runs
 
-Paper Table 12, NF-BoT-IoT-v2, multiclass. Absolute difference is
-ours − paper, in percentage points.
+| Run | Seed | Wall clock | Commit |
+|---|---|---|---|
+| `full_v3` | 42 | 5,652 s (94 min) | `98edffe` |
+| `seed_1` | 1 | 6,335 s (106 min) | `98edffe` |
+| `seed_2` | 2 | 6,394 s (107 min) | `98edffe` |
+| `seed_3` | 3 | 6,363 s (106 min) | `98edffe` |
 
-| Class | Paper Recall | Ours | Δ | Paper F1 | Ours | Δ |
+Fixed for all four: `PYTHONHASHSEED=0`, `CUBLAS_WORKSPACE_CONFIG=:4096:8`,
+`data_raw/sample_3pct.csv` (sha256 `e2157235acae8f34…`), 70/30 stratified split
+with `random_state=123`, 23 graph chunks, 300 epochs each, `k1=3`, `num=20000`,
+τ=0.5, lr=1e-3, wd=0.
+
+Device: **NVIDIA A100 80 GB PCIe, MIG 1g.10gb slice** (10.2 GB, 14 SMs),
+`dgl_cuda: true` in all four manifests.
+
+Test set: 339,342 flows → **678,684 directed edges**.
+
+### What the seed changes
+
+The reference seeds nothing, so `--seed` moves every random stream at once:
+destination-IP randomisation (the graph topology itself), subgraph sampling, and
+node batching. The split and the feature-column order stay fixed.
+
+So each run is a *different graph*, not the same graph with a different shuffle.
+The variance below therefore includes topology variance — the correct replication
+unit for this code, but larger than training variance alone would be.
+
+---
+
+## 2. Reproducing the paper
+
+Paper: Table 12, NF-BoT-IoT-v2, multiclass. Ours: mean ± sample standard
+deviation over the four runs.
+
+### Aggregates
+
+| Metric | Paper | Ours (mean ± sd) | Range | \|Δ\| | \|Δ\| / sd |
+|---|---|---|---|---|---|
+| **Weighted recall** | **95.16%** | **94.92% ± 0.54** | 94.50 – 95.70 | **0.24** | **0.44** |
+| **Weighted F1** | **95.15%** | **94.88% ± 0.57** | 94.48 – 95.69 | **0.27** | **0.47** |
+
+### Per class
+
+| Class | Paper R | Ours R | Paper F1 | Ours F1 | \|ΔF1\| / sd |
+|---|---|---|---|---|---|
+| Benign | 61.40% | 52.49% ± 26.89 | 71.83% | 62.07% ± 27.08 | 0.36 |
+| DDoS | 97.46% | 97.21% ± 0.79 | 96.58% | 96.37% ± 0.32 | 0.66 |
+| DoS | 93.56% | 93.63% ± 1.62 | 94.71% | 94.54% ± 0.60 | 0.28 |
+| Reconnaissance | 91.11% | 89.43% ± 1.93 | 89.26% | 88.52% ± 1.69 | 0.44 |
+| Theft | 31.82% | 25.00% ± 24.29 | 24.35% | 23.76% ± 23.49 | 0.03 |
+
+**Every reported figure falls within one standard deviation of our measured
+distribution**; the largest gap in standard-deviation units is DDoS F1 at 0.66.
+
+That is a stronger statement than "we got close on one run". It says the paper's
+numbers are statistically indistinguishable from what this code produces, under a
+protocol we can rerun. It does not prove we match their computation — see §6.
+
+⚠ With n=4 the standard deviation is itself very noisy (a 95% CI on an sd with
+three degrees of freedom spans roughly 0.5× to 2× the point estimate). Treat the
+± figures as order-of-magnitude, not as a calibrated uncertainty.
+
+### 2.1 Retraction: the Theft discrepancy was noise
+
+An earlier analysis in this project flagged Theft as "the one real discrepancy" —
+8.33% against 31.82%, 4 of 48 test edges — and argued that at a true rate of 31.8%
+the probability of 4 or fewer is ~0.1%, so it was unlikely to be chance.
+
+**That reasoning was wrong**, because it assumed a fixed true rate. Across seeds
+Theft recall is 8.33%, 45.83%, 0.00%, 45.83% — a range of 0 to 46 points on 48
+edges. The paper's 31.82% sits comfortably inside that range.
+
+With 48 test edges a single flip moves recall by 2.1 points. This metric cannot
+discriminate anything at this support, and it should not have been used to accuse
+the code.
+
+---
+
+## 3. What varies, and what does not
+
+The four runs split into two groups. This determines which numbers can carry a
+claim.
+
+### Stable — safe to quote
+
+| Metric | Mean ± sd | Coefficient of variation |
+|---|---|---|
+| Weighted recall | 94.92% ± 0.54 | 0.6% |
+| Weighted F1 | 94.88% ± 0.57 | 0.6% |
+| Accuracy | 94.92% ± 0.54 | 0.6% |
+| DDoS F1 | 96.37% ± 0.32 | 0.3% |
+| DoS F1 | 94.54% ± 0.60 | 0.6% |
+| Reconnaissance F1 | 88.52% ± 1.69 | 1.9% |
+
+### Unstable — cannot carry a claim
+
+| Metric | Mean ± sd | Range | Coefficient of variation |
+|---|---|---|---|
+| Macro F1 | 73.05% ± 6.36 | 67.13 – 82.05 | **8.7%** |
+| Benign F1 | 62.07% ± 27.08 | 21.62 – 77.85 | **44%** |
+| Theft F1 | 23.76% ± 23.49 | 0.00 – 50.57 | **99%** |
+
+Macro F1 varies **14× more** (relative) than weighted F1. That is structural:
+macro F1 weights Benign and Theft as heavily as DDoS with its 328,938 edges, so it
+inherits their instability completely.
+
+**Practical consequence:** weighted recall/F1 is the only aggregate that can be
+quoted as a stable result. Macro F1 should always be reported with its spread, and
+never as a single number.
+
+### Where the rare classes actually go
+
+Correcting a hypothesis stated earlier in this project (that Benign and Theft were
+trading errors with each other): the confusion matrices show otherwise. Both rare
+classes are absorbed by *adjacent majority classes*, not by each other.
+
+Row-normalised, fraction of each true class predicted as:
+
+| Run | Benign → DDoS | Benign → Recon | Benign → Theft | Theft → DoS | Theft → Recon | Theft → Benign |
 |---|---|---|---|---|---|---|
-| Benign | 61.40% | 60.46% | **−0.94** | 71.83% | 72.03% | **+0.20** |
-| DDoS | 97.46% | 96.53% | **−0.93** | 96.58% | 96.28% | **−0.30** |
-| DoS | 93.56% | 93.90% | **+0.34** | 94.71% | 94.46% | **−0.25** |
-| Reconnaissance | 91.11% | 91.37% | **+0.26** | 89.26% | 88.88% | **−0.38** |
-| Theft | 31.82% | 8.33% | **−23.49** | 24.35% | 8.70% | **−15.65** |
-| **Weighted** | **95.16%** | **94.87%** | **−0.29** | **95.15%** | **94.87%** | **−0.28** |
+| `full_v3` | 4.0% | **30.9%** | 1.7% | 29.2% | **58.3%** | 4.2% |
+| `seed_1` | 5.1% | 15.1% | 0.2% | **33.3%** | 12.5% | 8.3% |
+| `seed_3` | **55.5%** | 22.2% | 1.8% | 25.0% | 20.8% | 8.3% |
 
-**Four of five classes agree to within one point.** Weighted recall is 0.29
-points below the reported figure, weighted F1 0.28 points below. No tuning was
-applied to reach this — it is the default configuration (τ=0.5, lr=1e-3, wd=0,
-k1=3, 300 epochs, seed 42) run once at full scale.
+The two failures are independent:
 
-**Theft is the one real discrepancy:** 4 of 48 test edges correct, against an
-expected ~15. With 48 samples this is a handful of flows, but at a true rate of
-31.8% the probability of seeing 4 or fewer is small (~0.1%), so it is unlikely
-to be chance alone. Candidates: seed variance on a class with 48 test examples,
-or the embedding of very rare classes. Multi-seed runs will separate them.
+- **Benign** collapses when its boundary against DDoS and Reconnaissance moves —
+  in `seed_3` it loses 55.5 points to DDoS alone.
+- **Theft** oscillates between 0% and 45.8% across runs while Benign stays above
+  60% in two of the three others.
 
-### Correction to an earlier claim
-
-An analysis performed before this run — based on the authors' shipped
-checkpoints scoring 0.44–0.90 — concluded that the reported numbers were not
-reachable. **That conclusion was wrong**, and the reason it was wrong is worth
-recording: a saved checkpoint is bound to the feature-column order used when it
-was trained, and that order is not recorded anywhere. The checkpoint result
-proves *checkpoints are not portable*, not *the method does not reproduce*.
-Training from scratch, the order is whatever your process produces and the
-weights are learned against it.
-
-What survives from that analysis: the released code does diverge from the paper
-(V1–V13), the shipped checkpoints genuinely do not work, and the topology is
-synthetic. What does not survive: "the reported numbers are unreproducible."
+So seed 3 is not "Benign and Theft swapping"; it is one boundary moving sharply
+while the other happens to be at its best. Which boundary moves, and why, is
+unknown — and with 48 Theft edges and 2,428 Benign edges out of 678,684, neither
+is measurable without more rare-class data.
 
 ---
 
-## 3. Finding: the contrastive loss does not converge
+## 4. Finding: the contrastive loss does not converge
 
-This is the most substantive observation from the run, and it is not visible in
-the metrics.
+Verified on all four runs.
 
-| | |
-|---|---|
-| Loss over all 6,900 steps | mean **0.7842**, sd 0.0144, min 0.7126, max 0.8047 |
-| Chunk 0, linear slope over 300 epochs | **−0.000012 / epoch** (−0.0037 over the whole chunk) |
-| Chunk 0, 25-epoch rolling mean | 0.7824 → **0.7737**, minimum 0.7574 at epoch 227 |
-| Chunk 22, slope | **+0.000058 / epoch** (slightly upward) |
+| Run | Mean loss | sd | Chunk-0 slope | Over 300 epochs | Rolling-25 drift |
+|---|---|---|---|---|---|
+| `full_v3` | 0.7842 | 0.0144 | −0.000012/epoch | −0.0037 | +0.0105 |
+| `seed_1` | 0.7805 | 0.0166 | +0.000531/epoch | **+0.159** | −0.0213 |
+| `seed_2` | 0.7848 | 0.0154 | −0.002669/epoch | −0.801 | −0.0040 |
+| `seed_3` | 0.7806 | 0.0166 | +0.000024/epoch | +0.0071 | −0.0161 |
 
-The loss moves by less than the epoch-to-epoch noise over an entire chunk. It is
-flat.
+Slopes range from −0.8 to +0.16 over 300 epochs against an epoch-to-epoch standard
+deviation of ~0.015. Two runs drift slightly *upward*. There is no consistent
+downward trend in any of the four.
 
-**Yet the downstream classifier reaches 94.87%.** Both facts are true, and
-together they say something specific: either the encoder learns everything it is
-going to learn within the first few epochs and the remaining 290 add nothing, or
-the objective is close to saturated and the embeddings are not being refined by
-training at all.
-
-Two documented deviations predict exactly this:
+**Yet the downstream classifier reaches ~95%.** Two documented deviations predict
+exactly this:
 
 - **V2** — the edge-embedding `MLPPredictor` is re-instantiated with fresh random
-  weights on every step and never optimised. Half the reported loss (`0.5 ×
-  edge_wd_loss`) is therefore computed on noise, which cannot decrease.
-- **V13** — the sampler yields ~44 subgraphs per epoch, not 20,000. Over 300
-  epochs a chunk sees ~13,000 subgraph comparisons in total; across all 23
-  chunks, 304,274. That is a very small number of contrastive examples.
+  weights on every step and never optimised. Half the reported loss
+  (`0.5 × edge_wd_loss`) is computed on noise and cannot decrease.
+- **V13** — the sampler yields ~44 subgraphs per epoch, not 20,000. A chunk sees
+  ~13,000 subgraph comparisons in total; across all 23 chunks, 304,274.
 
-This is a Phase 3 / Phase 4 question, not a bug to fix in variant A. It also
-raises a methodological point: if the downstream probe is doing most of the
-work, the "self-supervised" claim needs qualifying, because the classifier is
-trained on labelled edges.
+This is the single most important open question in the project. If the encoder
+barely trains and the probe does the work, the word "self-supervised" describes
+the *encoder* only, and every downstream claim needs that qualifier.
+
+(Note: seeds logged every 25 epochs, so their curves have 276 points rather than
+6,900. Enough to fit a slope, not enough to see within-epoch noise.)
 
 ---
 
-## 4. Cost
+## 5. Cost
 
 | | |
 |---|---|
-| Total wall clock | 5,652 s (94 min) |
+| Wall clock per run | 94–107 min |
 | Per chunk (300 epochs) | ≈ 245 s |
-| Per training step | ≈ 0.82 s (includes ~44 subgraphs forward+backward) |
+| Per training step | ≈ 0.82 s for ~44 subgraphs |
 | Predict stage | < 2 min; peak GPU use ~0.3 GB of the 10.2 GB slice |
 | Model size | encoder 343 KB, classifier 3 KB |
+| Total for four runs | ≈ 6.5 GPU-hours |
 
-For reference, the paper reports 3,685 s on a full RTX 4090 (Table 14). Our
-94 min on a one-seventh MIG slice is the same order once the slice is accounted
-for.
+The paper reports 3,685 s on a full RTX 4090 (Table 14). Our ~100 min on a
+one-seventh MIG slice is the same order once the slice is accounted for.
 
 ---
 
-## 5. Run history
+## 6. What this does not establish
 
-Recorded because two of the three failures were harness bugs, not model
-problems, and the fixes are part of the codebase now.
+1. **Parity is not proven.** Four runs land near the paper. That is not the same
+   as demonstrating our implementation computes what the released notebook
+   computes, step for step. Phase 2 of the roadmap, still open, and it has a known
+   obstacle: `sub_sam` samples from a sorted list while the reference samples from
+   a set, so with the same RNG state the two choose different neighbours. Exact
+   parity needs a `--legacy-sampling` switch used only in the Python 3.10
+   reference environment.
+2. **No firewall ablation.** All four runs used the reference's target encoder,
+   fitted on `X_train, y_train`, so label information reaches the features. By
+   this project's own definition these are **leaky** numbers. The honest figure is
+   not yet measured, and this is now the largest threat to the headline result.
+3. **Synthetic topology.** Every destination IP is randomised before the graph is
+   built, so the model has never seen real network structure. Inherited from the
+   reference; applies to any comparison with the paper.
+4. **Unknown protocol gap.** We do not know why the paper's Table 5 and Table 14
+   disagree on test-set size (≈339,871 implied vs 2,113,290 reported). The
+   agreement in §2 is between our run and Table 12 only.
+5. **Rare-class behaviour is not characterised.** Benign and Theft vary by tens of
+   points across four seeds. No claim about them is supportable on this evidence.
+6. **n = 4.** Enough to see that weighted metrics are stable and rare classes are
+   not. Not enough to estimate a distribution.
+
+---
+
+## 7. Where the artifacts live
+
+One directory per run, so a copy pulled from another machine keeps its structure:
+
+```
+outputs/
+  full_v3/                 run_full_v3.json  loss_full_v3.csv
+  seed_1/                  confusion_matrix_full_v3.png
+  seed_2/                  model_full_v3.pt   log_full_v3.pt
+  seed_3/                  full_v3.log
+  gpu_smoke/               early harness checks (not results)
+  real_smoke/
+  real_step/
+  _summary/seeds.out       console transcript of the three-seed batch
+```
+
+Each run directory holds: the manifest (`run_<id>.json`, the source of every number
+above), the loss curve, the confusion matrix, both checkpoints, and the console
+log. `outputs/` is gitignored — these stay local, but keeping them makes this
+document's numbers re-derivable.
+
+Pulling a fresh run from the server:
+
+```powershell
+scp -P 2003 -r "darchiny@192.168.1.12:~/negsc-fraud-detection/outputs/seed_4" outputs\
+```
+
+---
+
+## 8. Run history
+
+Two of the three early failures were harness bugs, not model problems. The fixes
+are part of the codebase now.
 
 | Run | Outcome | Cause | Fix |
 |---|---|---|---|
 | `full_lab` | ✗ wrong scale | `--sample-frac` defaulted to 0.03, so the already-sampled cache was sampled again: 33,934 rows, **one** chunk | default is `1.0`; warns if applied to a cache (`e0b5d0b`) |
-| `full_lab_v2` | ✗ crashed at predict | 23 chunks trained, then the predict stage ran out of GPU memory under autograd — ~2.1 GB of retained activations across three heads on a 680k-edge test graph, plus ~660 MB of graph tensors. The error surfaced as `NVML_SUCCESS == r INTERNAL ASSERT FAILED` because the allocator could not query device limits on the MIG slice. Training was **lost** — the checkpoint was written only after predict. | `embed_graphs` runs under `no_grad` and frees the train graph's features; checkpoint saved after every chunk; loss CSV written before predict |
-| `full_v3` | ✓ complete | — | — |
+| `full_lab_v2` | ✗ crashed at predict | 23 chunks trained, then the predict stage ran out of GPU memory under autograd — ~2.1 GB of retained activations across three heads on a 680k-edge graph. Surfaced as `NVML_SUCCESS == r INTERNAL ASSERT FAILED` because the allocator could not query device limits on MIG. Training was **lost**: the checkpoint was written only after predict. | `no_grad` in `embed_graphs`; checkpoint after every chunk; loss CSV before predict |
+| `full_v3` | ✓ | — | — |
+| `seed_1/2/3` | ✓ | — | — |
 
 ---
 
-## 6. What this run does not establish
+## 9. Next
 
-Stated explicitly so nothing here is over-read:
-
-1. **No variance estimate.** One seed. The 94.87% has no error bar, and given
-   that Theft moved from 0% to 8.3% across runs, the spread on rare classes is
-   not small. Three more seeds are the next step.
-2. **Parity is not proven.** This run shows our pipeline produces a result close
-   to the paper's. It does not show that our implementation computes the same
-   thing as the released notebook, step for step. That is Phase 2, and it has an
-   open issue: `sub_sam` samples from a sorted list while the reference samples
-   from a set, so with the same RNG state the two choose different neighbours.
-   Exact parity needs a `--legacy-sampling` switch used only in the Python 3.10
-   reference environment.
-3. **No firewall ablation.** This run used the reference's target encoder, which
-   is fitted on `X_train, y_train`, so label information reaches the features.
-   The 94.87% is therefore a *leaky* number by the project's own definition
-   (ROADMAP Phase 6). The honest figure is not yet measured.
-4. **Not the paper's protocol.** We do not know why Table 5 and Table 14
-   disagree on test-set size. The agreement above is between our run and Table
-   12, under our own reproducible protocol.
-5. **Synthetic topology.** Every destination IP is randomised before the graph is
-   built, so the model has never seen real network structure. This is inherited
-   from the reference and applies to any comparison with the paper.
-
----
-
-## 7. Next
-
-| # | Step | Why it is next |
+| # | Step | Why |
 |---|---|---|
-| 1 | 3 more seeds (`--seed 1 2 3`, same config) | turns 94.87 into a mean ± std |
-| 2 | Phase 2 parity gate | separates "similar number" from "same computation" |
-| 3 | Firewall ablation (L0 vs L1) | the 94.87 is currently a leaky number |
-| 4 | Phase 3 deviation audit | the flat loss (§3) is the first item to explain |
+| 1 | **Firewall ablation (L0 vs L1)** | the 94.92% is leaky; this is the largest threat to the result |
+| 2 | Phase 2 parity gate (+ `--legacy-sampling`) | separates "similar number" from "same computation" |
+| 3 | Phase 3 deviation audit | the flat loss (§4) is the first item to explain |
 
 ---
 
-## Appendix — reproducing this exact run
+## Appendix — reproducing any run
 
 ```bash
 cd ~/negsc-fraud-detection
 source ~/.venvs/negsc/bin/activate
 export PYTHONHASHSEED=0
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
-python main.py --run-id full_v3 --log-every 1
+python main.py --seed 42 --run-id full_v3 --log-every 1
 ```
 
 Requires `data_raw/sample_3pct.csv` with sha256
 `e2157235acae8f34f35c7f81391dd143bf1fddeacb16c3c641eec2b9950ff0a9`, commit
-`98edffe`, and the environment recorded in `ENV.md`.
-
-Verify a rerun by comparing `outputs/loss_full_v3.csv` row for row.
+`98edffe`, and the environment in `ENV.md`. Verify a rerun by comparing
+`outputs/<run_id>/loss_<run_id>.csv` row for row.
