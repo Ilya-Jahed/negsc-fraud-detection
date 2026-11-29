@@ -28,7 +28,9 @@ env/
 # sha256, row and per-class counts, so any result can be tied back to the
 # exact input that produced it.
 *.csv
-!data_raw/.gitkeep
+/data_raw/*
+!/data_raw/.gitkeep
+!/data_raw/cache_manifest.json
 
 # --- Model artifacts ------------------------------------------------------
 # Weights are output, not source. A run is described by its manifest
@@ -36,18 +38,47 @@ env/
 *.pth
 *.pt
 *.ckpt
-checkpoints/*
-!checkpoints/.gitkeep
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.joblib
+/checkpoints/*
+!/checkpoints/.gitkeep
 
 # --- Run output -----------------------------------------------------------
 # Metrics, loss curves, confusion matrices and manifests for every run.
 # Kept locally as the audit trail; regenerated per run.
-outputs/
+/outputs/*
+!/outputs/.gitkeep
 # Copies pulled back from the lab server by scp land here under a different
 # name; they are the same regenerable artifacts and must not be pushed either.
 outputs_lab/
 outputs_*/
 runs/
+
+# Local research documents, rendered reports, upload bundles, scratch scripts,
+# paper/notebook extracts and downloaded helper code. Retain locally for now.
+/output/
+/tmp/
+.cache/
+
+# Test/coverage environments and generated reports.
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Machine-local configuration and operating-system metadata.
+.env
+.env.*
+!.env.example
+!.env.sample
+.DS_Store
+Thumbs.db
+Desktop.ini
 
 # --- Logs -----------------------------------------------------------------
 # Build and test logs are evidence for one session, not the record. The
