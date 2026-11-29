@@ -1,5 +1,13 @@
 # NEGSC Baseline — Pre-Integration Roadmap
 
+> **Active endpoint-collision phase — 2026-11-29.** Only Stage 1 audits and the
+> single-seed Stage 2 lab-GPU pilot are authorized. Stage 3 is gated on review of
+> pilot metrics, actual subgraph budgets, peak VRAM and timing. The isolated
+> implementation and exact budget are in `experiments/endpoint_pilot/protocol.json`;
+> operational instructions are in `experiments/endpoint_pilot/LAB_RUN.md`.
+> Both topologies include a frozen **0-epoch encoder** control. Target encoding
+> and the existing disconnected edge-loss behavior remain unchanged in this phase.
+
 > **Purpose.** Everything that must be done *here* before anything is taken into the
 > app. It is a work order, not a description of the code (for that see `README.md`).
 >
