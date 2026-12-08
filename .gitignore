@@ -23,10 +23,8 @@ venv/
 env/
 
 # --- Data -----------------------------------------------------------------
-# The 6.05 GB raw file and the 181 MB 3% cache are both rebuildable with
-# make_cache.py. data_raw/cache_manifest.json IS tracked: it records the
-# sha256, row and per-class counts, so any result can be tied back to the
-# exact input that produced it.
+# Full datasets, their symlinks, and derived caches stay outside Git.
+# The tracked cache manifest records the hashes and counts for the baseline.
 *.csv
 /data_raw/*
 !/data_raw/.gitkeep
@@ -102,6 +100,6 @@ Desktop.ini
 !LIMITATIONS.md
 !reference/REPAIR_DIFF.md
 
-# --- Personal notes: deliberately NOT tracked -----------------------------
-# The author's own reading notes. Kept out of the repo on purpose.
+# --- Local notes and machine-specific instructions ------------------------
 READING_GUIDE.md
+/REMOTE_SERVER.md

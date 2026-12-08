@@ -1,8 +1,8 @@
 # Endpoint pilot: Stage 1 and Stage 2 only
 
-This updates the workflow in [REMOTE_SERVER.md](../../REMOTE_SERVER.md) for this
-isolated experiment. The recorded lab machine provides an A100 MIG slice of about
-9.5 GB, not the parent card's full 80 GB. Actual visible capacity is recorded at run time.
+See the [repository data setup](../../README.md#data) for linking the benchmark
+CSVs and creating the GPU environment. Actual visible GPU capacity is recorded
+at run time. The commands below use the `lab` SSH alias.
 
 The source modules at the repository root stay untouched. This pilot keeps the
 baseline target encoding and disconnected edge-loss behavior. Stage 3 is disabled.
@@ -20,7 +20,7 @@ Windows PowerShell:
 
 ```powershell
 git push origin main reimplementation-complete
-ssh -p 2003 darchiny@192.168.1.12
+ssh lab
 ```
 
 Inside the lab terminal, inspect the checkout and update it:
@@ -47,9 +47,9 @@ After completion, copy the results back from a **local PowerShell** terminal:
 ```powershell
 Set-Location 'D:\AnomalyDetection_Lab\negsc-fraud-detection'
 New-Item -ItemType Directory -Force '.\outputs_lab' | Out-Null
-scp -P 2003 -r 'darchiny@192.168.1.12:~/negsc-fraud-detection/outputs/endpoint_stage2_pilot_v2' '.\outputs_lab\'
-scp -P 2003 'darchiny@192.168.1.12:~/negsc-fraud-detection/outputs/endpoint_stage2_pilot_v2.console.log' '.\outputs_lab\'
-scp -P 2003 -r 'darchiny@192.168.1.12:~/negsc-fraud-detection/outputs/endpoint_stage1' '.\outputs_lab\'
+scp -r 'lab:~/negsc-fraud-detection/outputs/endpoint_stage2_pilot_v2' '.\outputs_lab\'
+scp 'lab:~/negsc-fraud-detection/outputs/endpoint_stage2_pilot_v2.console.log' '.\outputs_lab\'
+scp -r 'lab:~/negsc-fraud-detection/outputs/endpoint_stage1' '.\outputs_lab\'
 python -m experiments.endpoint_pilot.review_results --run outputs_lab/endpoint_stage2_pilot_v2
 ```
 
@@ -100,22 +100,22 @@ explicitly labeled **NOT a GPU pilot**; do not quote its scores as NF-BoT result
 
 ## 2. Upload the isolated code bundle from PowerShell
 
-The private lab address must be reachable from your terminal (lab LAN/VPN).
+The `lab` SSH host must be reachable from your terminal.
 The bundle includes audited baseline copies in a **separate** remote workspace;
 it does not overwrite the lab's existing baseline checkout.
 
 ```powershell
-scp -P 2003 '.\output\negsc_endpoint_experiment\endpoint_pilot_v2.tar.gz' darchiny@192.168.1.12:~/
-scp -P 2003 '.\output\negsc_endpoint_experiment\endpoint_pilot_v2.tar.gz.sha256' darchiny@192.168.1.12:~/
-ssh -p 2003 darchiny@192.168.1.12
+scp '.\output\negsc_endpoint_experiment\endpoint_pilot_v2.tar.gz' 'lab:~/'
+scp '.\output\negsc_endpoint_experiment\endpoint_pilot_v2.tar.gz.sha256' 'lab:~/'
+ssh lab
 ```
 
 Use your normal SSH authentication. No password belongs in code or manifests.
 
 ## 3. Inside the lab's Linux SSH terminal
 
-First check the existing environment and assigned GPU. The environment setup
-instructions are in the original `REMOTE_SERVER.md` if it has not been created.
+First check the existing environment and assigned GPU. If the environment has
+yet to be created, run `bash setup_server.sh` from the repository checkout.
 
 ```bash
 source ~/.venvs/negsc/bin/activate
@@ -178,9 +178,9 @@ directly; no manual spreadsheet entry or pasted JSON is required:
 ```powershell
 Set-Location 'D:\AnomalyDetection_Lab\negsc-fraud-detection'
 New-Item -ItemType Directory -Force '.\outputs_lab' | Out-Null
-scp -P 2003 -r 'darchiny@192.168.1.12:~/negsc_endpoint_pilot_v2/outputs/endpoint_stage2_pilot_v2' '.\outputs_lab\'
-scp -P 2003 'darchiny@192.168.1.12:~/negsc_endpoint_pilot_v2/outputs/endpoint_stage2_pilot_v2.console.log' '.\outputs_lab\'
-scp -P 2003 -r 'darchiny@192.168.1.12:~/negsc_endpoint_pilot_v2/outputs/endpoint_stage1' '.\outputs_lab\'
+scp -r 'lab:~/negsc_endpoint_pilot_v2/outputs/endpoint_stage2_pilot_v2' '.\outputs_lab\'
+scp 'lab:~/negsc_endpoint_pilot_v2/outputs/endpoint_stage2_pilot_v2.console.log' '.\outputs_lab\'
+scp -r 'lab:~/negsc_endpoint_pilot_v2/outputs/endpoint_stage1' '.\outputs_lab\'
 python -m experiments.endpoint_pilot.review_results --run outputs_lab/endpoint_stage2_pilot_v2
 ```
 

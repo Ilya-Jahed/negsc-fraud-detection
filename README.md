@@ -95,11 +95,32 @@ back to CPU rather than error — always confirm with step 3.
 
 ## Data
 
-Download `NF-BoT-IoT-v2.csv` and place it at:
+The baseline uses `data_raw/sample_3pct.csv` for training and
+`data_raw/NF-BoT-IoT-v2.csv` for standalone inference. The tracked
+[`data_raw/cache_manifest.json`](data_raw/cache_manifest.json) records the
+SHA-256 hashes of the full CSV and the exact training sample.
 
+### Reuse datasets on the GPU server
+
+Run these commands from the Linux checkout if the full benchmark CSVs are
+already under `~/datasets/negsc/raw/<dataset>/<dataset>.csv`.
+
+```bash
+for dataset in NF-BoT-IoT NF-BoT-IoT-v2 NF-CSE-CIC-IDS2018 NF-CSE-CIC-IDS2018-v2; do
+  source_csv="$HOME/datasets/negsc/raw/$dataset/$dataset.csv"
+  checkout_csv="data_raw/$dataset.csv"
+  if [ ! -f "$source_csv" ]; then
+    printf 'Missing dataset: %s\n' "$source_csv" >&2
+  elif [ ! -e "$checkout_csv" ] && [ ! -L "$checkout_csv" ]; then
+    ln -s "$source_csv" "$checkout_csv"
+  fi
+done
 ```
-data_raw/NF-BoT-IoT-v2.csv
-```
+
+Run `bash setup_server.sh` to create the GPU Python environment. For a new
+sample, run `python make_cache.py --manifest data_raw/cache_manifest.generated.json`
+in that environment. For reproducing the recorded experiments, use the
+sample whose SHA-256 matches the tracked manifest.
 
 ## Running
 
