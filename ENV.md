@@ -1,5 +1,42 @@
 # Environment record
 
+## Dedicated remote — verified 2026-12-09
+
+Current experiment target: the dedicated Linux server, reachable through the
+local SSH alias `lab`. The old shared-lab/MIG instructions below are historical.
+
+| Item | Verified value |
+|---|---|
+| GPU | NVIDIA GeForce RTX 3090 Ti, 24 GB class |
+| Environment | `/root/.venvs/negsc` |
+| Python | 3.10.22 |
+| Torch / CUDA runtime | 2.3.0+cu121 / 12.1 |
+| DGL / torchdata | 2.2.0+cu121 / 0.8.0 |
+| NumPy / pandas | 1.26.4 / 2.3.3 |
+| scikit-learn / category_encoders | 1.7.2 / 2.8.1 |
+| SciPy / NetworkX | 1.15.3 / 3.4.2 (Python 3.10 compatible) |
+
+Activate: `source ~/.venvs/negsc/bin/activate`.
+
+Environment specs/lockfile: `environments/negsc-cu121/`; setup/verifier source:
+`scripts/negsc_gpu/`. No binaries or wheel caches are stored there. The matching DGL CUDA wheel was recovered
+from this project's previous Ubuntu uv cache because the official wheel service
+fails TLS. All 356 original RECORD digests were verified; package file contents
+were unchanged. Cached-wheel provenance and SHA-256 are retained in the setup
+cache and local ignored output directory.
+
+Verification passed: project/library imports including GraphBolt, Torch CUDA
+forward/backward, explicit DGL-on-CUDA `update_all` plus backward (source
+gradient `[4, 4, 4]`), and the actual GAT encoder's GPU
+forward/backward. `uv pip check` reports all 142 installed packages compatible.
+JupyterLab is installed and the `negsc` kernel registered; no notebook server is
+running. The 3% cache is present and matches the protocol SHA-256.
+
+Remote records: `outputs/server_setup_2026-12-09/` (verification JSON, resolved
+package freeze and install log). Local copies: `output/server_setup_2026-12-09/`.
+No optimizer-based experiment, Stage 2 pilot or Stage 3 run was launched during
+installation. Original baseline and experimental training source are unchanged.
+
 Verified **2026-10-28** on the development machine. Update this file whenever a
 dependency, driver or interpreter changes — a result is only reproducible
 against a recorded environment.
@@ -113,7 +150,8 @@ All three are recorded in the script so a rebuild cannot regress them.
 |---|---|---|
 | `OSError: libnvrtc.so.12: cannot open shared object file` → `ImportError: Cannot load Graphbolt C++ library` | DGL's CUDA library dlopens libnvrtc, which lives in `site-packages/nvidia/*/lib` — not on the loader's search path | append the nvidia `lib` dirs to `LD_LIBRARY_PATH` from the venv's `activate` script |
 | `ImportError: cannot import name 'DILL_AVAILABLE' from torch.utils.data.datapipes.utils.common` | torchdata 0.7.1 expects a symbol torch 2.3 removed | `torchdata==0.8.0` |
-| `bash: $'': command not found` when running a `.sh` | Windows checkout gave the script CRLF endings | `.gitattributes` forces `*.sh` to LF |
+| `bash: $'
+': command not found` when running a `.sh` | Windows checkout gave the script CRLF endings | `.gitattributes` forces `*.sh` to LF |
 
 ⚠ **Do not copy the torchdata pin across platforms.** On the Windows CPU env,
 torchdata 0.7.1 with torch 2.3.0+cpu imports fine; on Linux it does not. Same

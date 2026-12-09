@@ -1,0 +1,5 @@
+*
+!.gitignore
+!README.txt
+!requirements.txt
+!requirements-linux.lock.txt
