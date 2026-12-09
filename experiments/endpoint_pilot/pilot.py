@@ -3,7 +3,7 @@
 python -m experiments.endpoint_pilot.pilot --stage1-report outputs/endpoint_stage1/stage1_report.json
 """
 from __future__ import annotations
-import argparse, copy, gc, hashlib, json, os, pickle, platform, time, traceback
+import argparse, copy, gc, hashlib, json, os, pickle, platform, subprocess, time, traceback
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -12,7 +12,8 @@ from torch import nn
 import dgl
 from sparse_adj import SparseAdjacency
 from .core import (ROOT,HEADS,baseline_hashes,write_json,sha_file,state_hash,seed_all,Sampler,
-                   new_model,prepare_data,graph_for,pair_groups,evaluate,Readout,summarize_budget)
+                   new_model,prepare_data,graph_for,pair_groups,evaluate,Readout,summarize_budget,
+                   source_sha_file,baseline_source_hashes,SOURCE_FINGERPRINT_FORMAT,CoverageAudit)
 from .profile import Profile
 
 PROTOCOL=Path(__file__).with_name('protocol.json')
@@ -25,19 +26,25 @@ def require_gpu():
     if not torch.cuda.is_available():raise RuntimeError('Stage 2 requires the LAB GPU. No silent CPU fallback. Run Stage 1 here; use the lab instructions.')
     device=torch.device('cuda:0');torch.cuda.set_device(device)
     g=dgl.graph(([0],[1]),num_nodes=2).to(device)
-    g.ndata['x']=torch.ones(2,1,device=device)
+    source_features=torch.ones(2,1,device=device,requires_grad=True)
+    g.ndata['x']=source_features
     g.update_all(dgl.function.copy_u('x','m'),dgl.function.sum('m','y'))
     assert g.ndata['y'][1].item()==1
-    return device
+    g.ndata['y'].sum().backward()
+    assert source_features.grad.flatten().tolist()==[1.,0.]
+    audit={'dgl_update_all_cuda_backward':True,'device':str(g.device),'source_grad':[1.,0.]}
+    print('[CUDA PREFLIGHT] '+json.dumps(audit),flush=True)
+    return device,audit
 
 def stage1_gate(report_path,csv):
     report=json.loads(Path(report_path).read_text())
     assert report['passed'],'Stage 1 did not pass'
-    assert report['baseline_hashes']==baseline_hashes(),'Baseline differs from audited source'
-    assert report['protocol_sha256']==sha_file(PROTOCOL),'Protocol changed; rerun Stage 1'
+    assert report['source_fingerprint_format']==SOURCE_FINGERPRINT_FORMAT
+    assert report['canonical_baseline_hashes']==baseline_source_hashes(),'Baseline source differs from audited source'
+    assert report['canonical_protocol_sha256']==source_sha_file(PROTOCOL),'Protocol changed; rerun Stage 1'
     assert report['data_sha256']==sha_file(csv),'Dataset changed; rerun Stage 1'
-    for name,digest in report['experiment_code_hashes'].items():
-        assert sha_file(Path(__file__).parent/name)==digest,f'Experimental code changed: {name}; rerun Stage 1'
+    for name,digest in report['canonical_experiment_code_hashes'].items():
+        assert source_sha_file(Path(__file__).parent/name)==digest,f'Experimental code changed: {name}; rerun Stage 1'
     return report
 
 def validate_pilot_config(protocol):
@@ -109,12 +116,14 @@ def fit_head(kind,pairs_train,pairs_test,prepared,device,out,name,cfg,profile):
 def train_encoder(prepared,topology,mode,cfg,device,out,arm,profile):
     model=new_model(cfg['model_seed'],device);initial=state_hash(model.encoder.state_dict())
     optimizer=torch.optim.Adam(model.parameters()) # baseline defaults unchanged
-    rows=[]
+    rows=[];chunk_coverage=[]
     with profile.phase(arm+'/encoder_train'):
         for chunk in range(cfg['chunks']):
             ix=slice(chunk*cfg['g_len'],(chunk+1)*cfg['g_len'])
             fg=graph_for(prepared,topology,'train',ix);cpu=fg.graph
             sampler=Sampler(cpu,seed=6000+cfg['model_seed']+chunk)
+            coverage=CoverageAudit(sampler)
+            print(f'[{arm}] chunk={chunk} unique_eligible_nodes={len(sampler.eligible)} centers_with_replacement=True neighbors_with_replacement=False',flush=True)
             adj=SparseAdjacency.from_dgl(cpu)
             g=cpu.to(device);ones=torch.ones(g.num_nodes(),39,device=device);features=g.edata['h']
             for step in range(cfg['steps_per_chunk']):
@@ -126,15 +135,20 @@ def train_encoder(prepared,topology,mode,cfg,device,out,arm,profile):
                 loss.backward();optimizer.step()
                 # Edge term stays disconnected; no optimizer/target-encoding fix.
                 row=dict(arm=arm,chunk=chunk,step=step,optimizer_step=len(rows)+1,loss=float(loss.detach().cpu()),
-                    step_wall_seconds=time.perf_counter()-started,graph_flow_rows=len(fg.row_ids),**budget)
+                    step_wall_seconds=time.perf_counter()-started,graph_flow_rows=len(fg.row_ids),**budget,**coverage.update(sg))
                 rows.append(row)
+                with open(out/f'{arm}_samples.jsonl','a',encoding='utf-8') as f:
+                    f.write(json.dumps({'chunk':chunk,'step':step,'subgraphs':sg})+'\n')
                 with open(out/f'{arm}_steps.jsonl','a',encoding='utf-8') as f:f.write(json.dumps(row)+'\n')
                 if step==0 or (step+1)%10==0:print(f'[{arm}] chunk={chunk} step={step+1} accepted={len(sg)} loss={row["loss"]:.6f}',flush=True)
                 del loss,z,zg,eg,gg
-            del g,cpu,fg,ones,features,adj,sampler
+            c=coverage.summary();c['chunk']=chunk;chunk_coverage.append(c)
+            write_json(out/f'{arm}_coverage.json',chunk_coverage)
+            print(f'[{arm}] CHUNK COVERAGE '+json.dumps(c),flush=True)
+            del g,cpu,fg,ones,features,adj,sampler,coverage
             release(device)
     budget=summarize_budget(rows);budget.update(initial_encoder_sha256=initial,final_encoder_sha256=state_hash(model.encoder.state_dict()),
-        mode=mode,training_flow_rows=cfg['g_len']*cfg['chunks'])
+        mode=mode,center_sampling_with_replacement=True,neighbors_with_replacement=False,chunk_coverage=chunk_coverage,training_flow_rows=cfg['g_len']*cfg['chunks'])
     torch.save(model.state_dict(),out/f'{arm}_model.pt');write_json(out/f'{arm}_budget.json',budget)
     return model,budget
 
@@ -142,11 +156,11 @@ def run_suite(csv,out,stage1_report=None,cpu_smoke=False):
     suite_started=time.perf_counter()
     protocol=json.loads(PROTOCOL.read_text());cfg=validate_pilot_config(protocol);before=baseline_hashes()
     if cpu_smoke:
-        device=torch.device('cpu');cfg.update(chunks=1,g_len=100,steps_per_chunk=2,matched_subgraphs=4,default_node_draws=20,head_steps=2,head_batch=16)
+        device=torch.device('cpu');gpu_audit={'cpu_fixture_only':True};cfg.update(chunks=1,g_len=100,steps_per_chunk=2,matched_subgraphs=4,default_node_draws=20,head_steps=2,head_batch=16)
     else:
         stage1_gate(stage1_report,csv)
         if sha_file(csv)!=protocol['data_sha256']:raise RuntimeError('Only the audited cache is authorized')
-        device=require_gpu()
+        device,gpu_audit=require_gpu()
     out=Path(out)
     if out.exists() and any(out.iterdir()):raise RuntimeError('Output directory is not empty; choose a new directory, never overwrite evidence')
     out.mkdir(parents=True,exist_ok=True)
@@ -226,7 +240,11 @@ def run_suite(csv,out,stage1_report=None,cpu_smoke=False):
                 'peak_gpu_allocated_bytes':max((p['peak_gpu_allocated_bytes'] or 0 for p in relevant),default=0) if device.type=='cuda' else None,
                 'peak_gpu_reserved_bytes':max((p['peak_gpu_reserved_bytes'] or 0 for p in relevant),default=0) if device.type=='cuda' else None}
         manifest=dict(stage='Stage 1 CPU integration smoke; NOT a GPU pilot' if cpu_smoke else 'Stage 2 single-seed GPU pilot',
-            status=status,stage3_started=False,stage3_authorized=False,protocol_version=protocol['version'],protocol_sha256=sha_file(PROTOCOL),
+            status=status,stage3_started=False,stage3_authorized=False,cuda_preflight=gpu_audit,
+            source_fingerprint_format=SOURCE_FINGERPRINT_FORMAT,canonical_baseline_hashes=baseline_source_hashes(),
+            canonical_protocol_sha256=source_sha_file(PROTOCOL),
+            canonical_experiment_code_hashes={p.name:source_sha_file(p) for p in Path(__file__).parent.glob('*.py')},protocol_version=protocol['version'],protocol_sha256=sha_file(PROTOCOL),
+            git_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
             pilot_config=cfg,baseline_hashes=before,baseline_source_unchanged=True,data_sha256=sha_file(csv),
             classes=prepared['classes'],feature_columns=prepared['feature_columns'],preprocessing_policy=prepared['preprocess_policy'],
             train_flows=len(prepared['y_train']),test_flows=len(prepared['y_test']),encoder_initial_hashes=encoder_initial_hashes,

@@ -1,5 +1,28 @@
 # Endpoint pilot: Stage 1 and Stage 2 only
 
+## Dedicated remote: current execution phase (2026-12-09)
+
+Use the dedicated server via SSH alias `lab`, project `/root/negsc-fraud-detection`,
+and `source /root/.venvs/negsc/bin/activate`. Old shared-lab/MIG commands below
+are historical. The current GPU is an RTX 3090 Ti, 24 GB class.
+
+Protocol 2.1 retains all training budgets and objectives from 2.0. It additionally
+records `unique_eligible_nodes` per chunk, center sampling WITH replacement,
+neighbor sampling WITHOUT replacement, every accepted subgraph, and cumulative
+unique ego-subgraph coverage across each chunk's 30 steps. Subgraph identity is
+(center, sorted selected neighbors); coverage is reported relative both to all
+accepted draws and to sum choose(non-self neighbor count, 2) over eligible centers.
+Samples are saved to `*_samples.jsonl` and independently checked by the reviewer.
+
+Source portability uses CRLF-to-LF canonical hashes alongside original raw hashes.
+Dataset/model file hashes remain byte-exact. The canonical checks reject actual
+source edits while allowing Linux/Windows line-ending differences.
+
+Dedicated Stage 1 report: `outputs/endpoint_stage1_dedicated_v21/stage1_report.json`.
+The authorized pilot stays at one model seed and 60 steps per trained encoder.
+Stage 3 and Stage 4 remain disabled. A CUDA update_all/backward audit is logged
+both by the environment verifier and the pilot GPU preflight.
+
 See the [repository data setup](../../README.md#data) for linking the benchmark
 CSVs and creating the GPU environment. Actual visible GPU capacity is recorded
 at run time. The commands below use the `lab` SSH alias.

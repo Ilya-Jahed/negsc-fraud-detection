@@ -1,25 +1,128 @@
 {
-  "version": "2.0",
+  "version": "2.1",
   "date": "2026-11-29",
-  "authorization": {"stage1": true, "stage2_single_seed_pilot": true, "stage3": false, "stage4": false, "stop_after": "Stage 2 results, VRAM and timing review"},
-  "pilot": {"model_seed": 1, "topology_seed": 42, "split_seed": 123, "test_fraction": 0.3, "g_len": 35000, "chunks": 2, "steps_per_chunk": 30, "matched_subgraphs": 64, "default_node_draws": 20000, "k": 3, "head_steps": 500, "head_batch": 1024, "hidden": 128, "head_lr": 0.001, "head_weight_decay": 0.0},
+  "authorization": {
+    "stage1": true,
+    "stage2_single_seed_pilot": true,
+    "stage3": false,
+    "stage4": false,
+    "stop_after": "Stage 2 results, VRAM and timing review"
+  },
+  "pilot": {
+    "model_seed": 1,
+    "topology_seed": 42,
+    "split_seed": 123,
+    "test_fraction": 0.3,
+    "g_len": 35000,
+    "chunks": 2,
+    "steps_per_chunk": 30,
+    "matched_subgraphs": 64,
+    "default_node_draws": 20000,
+    "k": 3,
+    "head_steps": 500,
+    "head_batch": 1024,
+    "hidden": 128,
+    "head_lr": 0.001,
+    "head_weight_decay": 0.0
+  },
   "data_sha256": "e2157235acae8f34f35c7f81391dd143bf1fddeacb16c3c641eec2b9950ff0a9",
   "data_rows": 1131139,
-  "primary_arms": ["native_matched", "random_dst_matched"],
+  "primary_arms": [
+    "native_matched",
+    "random_dst_matched"
+  ],
   "diagnostic_arm": "native_default",
-  "encoder_controls": ["0_epochs", "pilot_trained"],
+  "encoder_controls": [
+    "0_epochs",
+    "pilot_trained"
+  ],
   "untrained_control": "For both topologies, freeze embeddings from the exact common initial encoder state before any optimizer update. Fit the same three node-dependent heads, with identical head initializations, minibatch sequences, step counts and preprocessing. native_default reuses native's zero-epoch control.",
-  "heads": ["linear_pair", "mlp_pair", "mlp_pair_flow", "mlp_flow_only"],
+  "heads": [
+    "linear_pair",
+    "mlp_pair",
+    "mlp_pair_flow",
+    "mlp_flow_only"
+  ],
   "flow_only": "Fit once; reuse predictions for each topology's grouping metrics. Graph-free inputs and row IDs must be identical.",
   "budget_rule": "60 encoder optimizer steps per trained arm: two fixed 35,000-flow chunks times 30 steps. Matched arms each accept exactly 64 subgraphs per step (3,840 total), choosing eligible centers uniformly WITH replacement and two distinct neighbors uniformly per center. No rejection sampling or 20,000-draw cap applies to matched arms. This preserves the conditional center distribution of uniform-node rejection sampling. Record unique centers and multiplicities. Native-default uses exactly 20,000 uniform node draws per step, retaining eligible draws, with no cap; it runs the same 60 steps as native-matched.",
   "native_starvation_audit": "Measure actual eligible-center counts, theoretical acceptance, and 100 simulated default batches in Stage 1 on the exact two pilot chunks. Existing audit predicts native approximately 56.7 accepted/step, random_dst 43.9/46.5, so B=64 does not starve native on these chunks. Native-default versus native-matched is nevertheless executed. These claims do not apply to the unchunked raw graph.",
-  "logged_budgets": ["optimizer_steps", "accepted_subgraphs_per_step_mean", "accepted_subgraphs_per_step_min", "accepted_subgraphs_per_step_max", "total_accepted_subgraphs", "per_step_accepted", "unique_centers_per_step", "sampling_seconds", "graph_flow_rows"],
-  "fixed_behaviors": ["Original baseline source files untouched", "TargetEncoder fitted with y_train exactly as the baseline", "Existing disconnected edge-loss gradient behavior retained", "Fresh internal random edge projector retained", "Original loss formulas and Adam defaults retained", "Same row split and feature arrays for both topologies", "No classifier loss backpropagation into frozen encoder"],
-  "common_compatibility_changes": ["Explicit detached per-pair mean handles arbitrary parallel multiplicity and agrees with old first-edge selection for endpoint-only embeddings", "Experimental sampler returns accepted subgraphs without original boundary-write bug; native-default distribution and acceptance tested against original on valid inputs", "Direct DGL multigraph builder carries original row_id, original-direction edge ID, reverse edge ID and self-loop mapping; compared against NetworkX symmetrization", "Mini-batch heads rather than baseline full-batch 10,000-step probe; all compared heads use the same declared pilot budget"],
+  "logged_budgets": [
+    "optimizer_steps",
+    "accepted_subgraphs_per_step_mean",
+    "accepted_subgraphs_per_step_min",
+    "accepted_subgraphs_per_step_max",
+    "total_accepted_subgraphs",
+    "per_step_accepted",
+    "unique_centers_per_step",
+    "sampling_seconds",
+    "graph_flow_rows"
+  ],
+  "fixed_behaviors": [
+    "Original baseline source files untouched",
+    "TargetEncoder fitted with y_train exactly as the baseline",
+    "Existing disconnected edge-loss gradient behavior retained",
+    "Fresh internal random edge projector retained",
+    "Original loss formulas and Adam defaults retained",
+    "Same row split and feature arrays for both topologies",
+    "No classifier loss backpropagation into frozen encoder"
+  ],
+  "common_compatibility_changes": [
+    "Explicit detached per-pair mean handles arbitrary parallel multiplicity and agrees with old first-edge selection for endpoint-only embeddings",
+    "Experimental sampler returns accepted subgraphs without original boundary-write bug; native-default distribution and acceptance tested against original on valid inputs",
+    "Direct DGL multigraph builder carries original row_id, original-direction edge ID, reverse edge ID and self-loop mapping; compared against NetworkX symmetrization",
+    "Mini-batch heads rather than baseline full-batch 10,000-step probe; all compared heads use the same declared pilot budget"
+  ],
   "inference": "Freeze/embed full training and test graphs separately, as baseline, even though pretraining pilot uses two training chunks. Test features are batch context; no test labels enter embeddings or training. Save original row_id order and logits for every evaluated flow.",
-  "evaluation": ["Overall accuracy", "Macro-F1", "Per-class precision, recall, F1, support", "Benign FPR", "Single-flow endpoint pairs", "Repeated endpoint pairs", "Multi-class-conflict endpoint pairs (subset of repeated)", "Reverse-direction logit delta mean/max and prediction disagreement", "Within-pair original-direction logit delta", "Peak torch GPU allocated/reserved VRAM", "Device-visible GPU total/free memory", "External driver VRAM samples when available", "Wall-clock time by phase and overall"],
+  "evaluation": [
+    "Overall accuracy",
+    "Macro-F1",
+    "Per-class precision, recall, F1, support",
+    "Benign FPR",
+    "Single-flow endpoint pairs",
+    "Repeated endpoint pairs",
+    "Multi-class-conflict endpoint pairs (subset of repeated)",
+    "Reverse-direction logit delta mean/max and prediction disagreement",
+    "Within-pair original-direction logit delta",
+    "Peak torch GPU allocated/reserved VRAM",
+    "Device-visible GPU total/free memory",
+    "External driver VRAM samples when available",
+    "Wall-clock time by phase and overall"
+  ],
   "unit": "Original CSV row_id only; never count reverse message-passing arcs as extra test flows. Pair groups use unordered endpoints to match symmetrization; raw rows, not arc counts, define group sizes.",
   "test_label_policy": "Test labels used only for final metrics and post-hoc mixed-label-group/oracle diagnostics. No tuning, early stopping, preprocessing, graph construction or sample selection from test labels. Fixed head budgets; no winner selection by test score.",
-  "stage2_limitations": ["Single model seed and two pretraining chunks", "500 head minibatches are a pilot budget, not guaranteed convergence", "Label-dependent preprocessing remains", "Edge contrastive path remains disconnected", "No estimate of multi-seed uncertainty", "No Stage 3 launch or seed-loop script"],
-  "review_required_before_stage3": ["Stage 1 pass report", "All trained and 0-epoch pilot metrics", "Native default versus matched budget diagnostic", "Peak VRAM and memory failures", "Actual optimizer and accepted-subgraph totals", "Wall-clock phase timing", "User review and explicit authorization"]
+  "stage2_limitations": [
+    "Single model seed and two pretraining chunks",
+    "500 head minibatches are a pilot budget, not guaranteed convergence",
+    "Label-dependent preprocessing remains",
+    "Edge contrastive path remains disconnected",
+    "No estimate of multi-seed uncertainty",
+    "No Stage 3 launch or seed-loop script"
+  ],
+  "review_required_before_stage3": [
+    "Stage 1 pass report",
+    "All trained and 0-epoch pilot metrics",
+    "Native default versus matched budget diagnostic",
+    "Peak VRAM and memory failures",
+    "Actual optimizer and accepted-subgraph totals",
+    "Wall-clock phase timing",
+    "User review and explicit authorization"
+  ],
+  "coverage_logging": {
+    "unique_eligible_nodes": "Exact eligible center count for every chunk",
+    "centers_with_replacement": true,
+    "neighbors_with_replacement": false,
+    "unique_subgraph": "(center, sorted selected neighbors), per chunk across all 30 steps",
+    "support": "sum choose(distinct non-self neighbor count, 2) over eligible centers",
+    "saved_samples": "Every accepted subgraph saved to arm_samples.jsonl for independent verification",
+    "recorded": [
+      "unique eligible centers sampled",
+      "center coverage fraction",
+      "unique subgraphs",
+      "possible subgraphs",
+      "subgraph coverage fraction",
+      "duplicate subgraph draws",
+      "cumulative counts per step"
+    ]
+  },
+  "source_fingerprints": "Both raw byte hashes and CRLF-to-LF canonical hashes; dataset/model hashes remain byte-exact."
 }

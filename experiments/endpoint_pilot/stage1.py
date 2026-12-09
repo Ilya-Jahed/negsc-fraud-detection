@@ -13,7 +13,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 from sparse_adj import SparseAdjacency
 from .core import (ROOT,baseline_hashes,build_graph,endpoint_ids,Sampler,DetachedPairMeanModel,
-                   new_model,prepare_data,pair_groups,evaluate,Readout,state_hash,write_json,sha_file)
+                   new_model,prepare_data,pair_groups,evaluate,Readout,state_hash,write_json,sha_file,
+                   source_sha_file,baseline_source_hashes,SOURCE_FINGERPRINT_FORMAT,CoverageAudit)
 
 PROTOCOL=Path(__file__).with_name('protocol.json')
 
@@ -267,6 +268,29 @@ def run(csv,out,include_budget=True):
                 'resource_phases_recorded':len(result['resources']['phases'])}
         check('whole_pilot_cpu_fixture_integration',integration)
 
+        def portable_fingerprints():
+            a=Path(temp)/'lf.py';b=Path(temp)/'crlf.py'
+            a.write_bytes(b'value=1\n# source\n');b.write_bytes(a.read_bytes().replace(b'\n',b'\r\n'))
+            assert sha_file(a)!=sha_file(b) and source_sha_file(a)==source_sha_file(b)
+            b.write_bytes(b.read_bytes()+b'value=2\r\n')
+            assert source_sha_file(a)!=source_sha_file(b)
+            return {'CRLF_LF_equivalent':True,'real_edits_detected':True,'dataset_hashing_byte_exact':True}
+        check('cross_platform_source_fingerprints',portable_fingerprints)
+
+        def coverage_audit():
+            sampler=Sampler(graph_fixture().graph,seed=23);audit=CoverageAudit(sampler)
+            for _ in range(30):
+                sg,info=sampler.sample('matched',64);audit.update(sg)
+                assert info['center_sampling_with_replacement'] and not info['neighbors_with_replacement']
+            s=audit.summary()
+            assert s['accepted_subgraphs']==1920 and s['optimizer_steps']==30
+            assert s['unique_eligible_nodes']==2 and s['unique_eligible_nodes_sampled']==2
+            assert s['unique_subgraphs']==s['possible_unique_subgraphs']==6
+            first=mapped_subgraphs(graph_fixture())[0];again=first[:-1][::-1]+first[-1:]
+            other=CoverageAudit(sampler);other.update([first,again]);assert other.summary()['unique_subgraphs']==1
+            return s
+        check('thirty_step_unique_subgraph_coverage',coverage_audit)
+
     budget=audit_budget(csv,protocol['pilot']) if include_budget else None
     if budget:
         def budget_guard():
@@ -279,7 +303,9 @@ def run(csv,out,include_budget=True):
     check('baseline_source_hashes_unchanged',lambda: (_ for _ in ()).throw(AssertionError('Baseline changed')) if before!=after else {'files':len(before)})
     report=dict(stage='Stage 1',passed=all(r['passed'] for r in results),checks=results,
         passed_count=sum(r['passed'] for r in results),failed_count=sum(not r['passed'] for r in results),
-        baseline_hashes=after,protocol_sha256=sha_file(PROTOCOL),data_sha256=sha_file(csv),
+        baseline_hashes=after,source_fingerprint_format=SOURCE_FINGERPRINT_FORMAT,canonical_baseline_hashes=baseline_source_hashes(),
+        canonical_protocol_sha256=source_sha_file(PROTOCOL),
+        canonical_experiment_code_hashes={p.name:source_sha_file(p) for p in Path(__file__).parent.glob('*.py')},protocol_sha256=sha_file(PROTOCOL),data_sha256=sha_file(csv),
         experiment_code_hashes={p.name:sha_file(p) for p in Path(__file__).parent.glob('*.py')},
         budget_audit=budget,wall_seconds=time.perf_counter()-start,stage3_authorized=False,
         environment={'torch':torch.__version__,'dgl':dgl.__version__,'device':'cpu'})

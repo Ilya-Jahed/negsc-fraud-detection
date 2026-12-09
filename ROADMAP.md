@@ -1,5 +1,10 @@
 # NEGSC Baseline — Pre-Integration Roadmap
 
+> **Dedicated-server execution — 2026-12-09.** Environment recorded in commit `0981382`.
+> Steps 1–4 are authorized: preflight, single-seed pilot, result retrieval and
+> verification. Sampling coverage and portable source fingerprints are audited
+> under protocol 2.1. Stop before Stage 3/4 for joint review.
+
 > **Active endpoint-collision phase — 2026-11-29.** Only Stage 1 audits and the
 > single-seed Stage 2 lab-GPU pilot are authorized. Stage 3 is gated on review of
 > pilot metrics, actual subgraph budgets, peak VRAM and timing. The isolated

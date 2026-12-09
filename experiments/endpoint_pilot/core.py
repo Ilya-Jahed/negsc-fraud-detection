@@ -107,6 +107,7 @@ class Sampler:
         out=self.from_draws(centers)
         if len(out)<2:raise RuntimeError(f'Only {len(out)} accepted subgraphs; original contrastive shuffle requires >=2. Abort rather than change budget.')
         return out,dict(accepted=len(out),unique_centers=len({sg[-1] for sg in out}),
+            unique_eligible_nodes=len(self.eligible),center_sampling_with_replacement=True,neighbors_with_replacement=False,
             candidate_draws=len(centers),draw_space='eligible_centers' if mode=='matched' else 'all_nodes',sampling_seconds=time.perf_counter()-t)
 
 class DetachedPairMeanModel(negsc.Model):
@@ -211,3 +212,43 @@ def summarize_budget(rows):
         accepted_subgraphs_per_step_max=max(values) if values else 0,total_accepted_subgraphs=sum(values),
         per_step_accepted=values,unique_centers_per_step=[r['unique_centers'] for r in rows],
         sampling_seconds=sum(r['sampling_seconds'] for r in rows))
+
+
+SOURCE_FINGERPRINT_FORMAT = 'sha256-crlf-to-lf-v1'
+
+def source_sha_file(path):
+    """Normalize CRLF only for source text. Data/model SHA-256 stays byte-exact."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b'\r\n',b'\n')).hexdigest()
+
+def baseline_source_hashes():
+    return {f:source_sha_file(ROOT/f) for f in BASELINE_FILES}
+
+class CoverageAudit:
+    """Coverage is per chunk; neighbor order does not create a new ego-subgraph."""
+    def __init__(self,sampler):
+        from math import comb
+        self.eligible=sorted(int(u) for u in sampler.eligible)
+        self.neighbor_counts={str(u):len(sampler.neighbors[u]) for u in self.eligible}
+        self.possible=sum(comb(n,sampler.k-1) for n in self.neighbor_counts.values())
+        self.centers=Counter();self.signatures=Counter();self.accepted=0;self.steps=0
+
+    def update(self,subgraphs):
+        self.steps+=1;self.accepted+=len(subgraphs)
+        for sg in subgraphs:
+            center=int(sg[-1]);neighbors=tuple(sorted(int(x) for x in sg[:-1]))
+            assert center in self.eligible and len(set(neighbors))==len(neighbors)
+            self.centers[center]+=1;self.signatures[(center,*neighbors)]+=1
+        return {'cumulative_unique_subgraphs':len(self.signatures),
+                'cumulative_unique_eligible_centers':len(self.centers)}
+
+    def summary(self):
+        return {'optimizer_steps':self.steps,'accepted_subgraphs':self.accepted,
+            'unique_eligible_nodes':len(self.eligible),'eligible_node_ids':self.eligible,
+            'eligible_neighbor_counts':self.neighbor_counts,
+            'unique_eligible_nodes_sampled':len(self.centers),
+            'eligible_center_coverage_fraction':len(self.centers)/len(self.eligible),
+            'unique_subgraphs':len(self.signatures),'possible_unique_subgraphs':self.possible,
+            'unique_subgraph_coverage_fraction':len(self.signatures)/self.possible,
+            'unique_fraction_of_accepted':len(self.signatures)/self.accepted if self.accepted else 0.,
+            'duplicate_subgraph_draws':self.accepted-len(self.signatures),
+            'subgraph_identity':'(center, sorted selected neighbors), local to this chunk'}
