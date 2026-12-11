@@ -19,8 +19,11 @@ dist/
 # Conda envs live outside the repo (~/.conda/envs), so this only guards
 # against someone creating a local venv by mistake.
 .venv/
+.venvs/
 venv/
 env/
+wheelhouse/
+*.whl
 
 # --- Data -----------------------------------------------------------------
 # Full datasets, their symlinks, and derived caches stay outside Git.
@@ -61,6 +64,14 @@ runs/
 /tmp/
 .cache/
 
+# Transfer bundles copied into the checkout root.
+/*.bundle
+/*.tar
+/*.tar.gz
+/*.tar.zst
+/*.tgz
+/*.zip
+
 # Test/coverage environments and generated reports.
 .tox/
 .nox/
@@ -74,6 +85,7 @@ htmlcov/
 .env.*
 !.env.example
 !.env.sample
+/.ssh/
 .DS_Store
 Thumbs.db
 Desktop.ini
@@ -103,3 +115,6 @@ Desktop.ini
 # --- Local notes and machine-specific instructions ------------------------
 READING_GUIDE.md
 /REMOTE_SERVER.md
+
+# Local coursework unrelated to NEGSC.
+/matlab_assignment/
