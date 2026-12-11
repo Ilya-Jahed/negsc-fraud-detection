@@ -1,5 +1,42 @@
 # NEGSC Baseline — Pre-Integration Roadmap
 
+> **Attention/context mechanism confirmed for the saved checkpoint — 2026-12-09.**
+> Benign test flow `row_id=675337` has OUT_PKTS/OUT_BYTES far beyond training
+> maxima and receives FP32 attention weight 1.0 in head 0 at the native target.
+> That head's output norm is 2310.06 versus 3.97/13.49 for the other heads.
+> Frozen-GAT removal of this one context flow, or capping only those two graph
+> features to training maxima, changes trained target accuracy 40.07% -> 98.93%
+> and overall accuracy 79.99% -> 96.72%. Same-degree random removal changes no
+> prediction. All original queries/direct features remain; no training occurs.
+> The interventions harm the untrained control, so no general fix is adopted.
+> Independent local checks verify 64 metric sets, 10 attention traces and all 53
+> artifacts. English report:
+> `output/endpoint_attention_mechanism_2026-12-09/NEGSC_attention_mechanism_review.html`.
+> Stage 3 and Stage 4 remain stopped for joint review.
+
+> **Frozen destination-input diagnostic completed — 2026-12-09.** In the
+> matched-trained native flow-aware readout, replacing only the destination input
+> for flows ending at `192.168.100.5:80` with that encoder's saved train-graph
+> vector changes target accuracy from 40.07% to 99.56% and overall accuracy from
+> 79.99% to 96.90%. It corrects 57,760 predictions and harms 368; outside logits
+> are bit-identical. The untrained control has a small accuracy change. This is
+> an exploratory mixed-context input diagnostic, not a benchmark improvement or
+> proof of an attention/outlier mechanism. All weights and flow/source inputs
+> stayed fixed; zero training steps. Independent local metric, input-hash and
+> FP64 replay checks passed. English report:
+> `output/endpoint_destination_swap_2026-12-09/NEGSC_destination_swap_review.html`.
+> Stage 3 and Stage 4 remain stopped for joint review.
+
+> **Inference-only follow-up completed — 2026-12-09.** The 16 saved readouts
+> were evaluated on all original train/test flows without any optimizer updates.
+> All original test logits replayed bit for bit; independent local verification
+> reproduced 32 complete split-level metric sets. Native flow-aware readouts fit
+> train at about 98.4% but show large test gaps alongside destination-embedding
+> distribution changes. These observations do not establish causation. English
+> report: `output/endpoint_train_test_audit_2026-12-09/NEGSC_train_test_audit.html`.
+> Reproduction commands: `experiments/endpoint_pilot/LAB_RUN.md`.
+> Stage 3 and Stage 4 remain stopped for joint review.
+
 > **Dedicated-server execution — 2026-12-09.** Environment recorded in commit `0981382`.
 > Steps 1–4 are authorized: preflight, single-seed pilot, result retrieval and
 > verification. Sampling coverage and portable source fingerprints are audited

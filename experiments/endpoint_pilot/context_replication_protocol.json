@@ -1,0 +1,24 @@
+{
+  "version": "1.0",
+  "objective": "Replicate the observed context sensitivity under the original NEGSC linear classifier, then check it on a second dataset.",
+  "topology": "native IP:port, same symmetrization as the endpoint pilot",
+  "datasets": {
+    "bot": {"seeds": [1, 2, 3], "target_count": 6, "sample_fraction": 1.0},
+    "cse": {"seeds": [1], "target_count": 6, "sample_fraction": 0.01}
+  },
+  "split_seed": 123,
+  "sampling_seed": 13,
+  "control_seed": 20261210,
+  "target_selection": "Select the four most frequent original test destinations and the two median-ranked destinations among all other destinations with at least 32 original test flows. Break count ties by endpoint name. Use no test labels or prediction errors.",
+  "context_selection": "Select the incoming original or mirrored graph arc with the largest attention share across the three heads, breaking ties by weighted message norm then lowest original CSV row ID. Select one random control incoming arc with the closest other-endpoint multigraph degree, restricting to the same arc direction when a candidate exists. Use no test labels or prediction errors.",
+  "conditions": ["original", "high_attention_context_omitted", "degree_matched_context_omitted"],
+  "evaluation": "Keep all original query flows including both omitted context rows. Report the full test split, the original target-destination cohort, and a common target cohort excluding both context rows. Report prediction changes, corrections, harms, Macro-F1, Benign FPR, and observed concentration.",
+  "replication_rule": "A strong harmful context case has attention at least 0.99 and a gain of at least five destination accuracy points when the highest-attention context row is omitted, exceeding the random-control gain by at least five points. Count harmful and beneficial effects, including smaller ones. Seeds share the same split and cases need not be independent.",
+  "training": {
+    "chunks": 2, "g_len": 35000, "steps_per_chunk": 30, "matched_subgraphs": 64, "default_node_draws": 20000,
+    "k": 3, "head_steps": 500, "head_batch": 1024, "head_lr": 0.001
+  },
+  "linear_readout": "Use the original negsc.MLPPredictor.W affine layer over ordered endpoint embeddings. Train each head on original CSV rows using the same paired 500 minibatches as Stage 2. This evaluation budget differs from the original full-batch 10000-step script.",
+  "encoder_states": ["0_epochs", "pilot_trained"],
+  "scope": "Offline exploratory replication on sampled benchmark graphs. Use existing target encoding and edge-loss behavior. No feature clipping, new aggregation, gradient repair, or test-guided tuning."
+}
