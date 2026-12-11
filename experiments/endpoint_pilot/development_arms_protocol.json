@@ -1,0 +1,40 @@
+{
+  "scope": "Page 10 implementation and synthetic CPU/CUDA smoke",
+  "topology": "native IP:port directed arcs with mirrors and one arc per self-loop",
+  "arms": {
+    "baseline": {"graph_log1p": false, "encoder_message_cap": false},
+    "preprocessing_only": {"graph_log1p": true, "encoder_message_cap": false},
+    "message_norm_only": {"graph_log1p": false, "encoder_message_cap": true},
+    "combined": {"graph_log1p": true, "encoder_message_cap": true}
+  },
+  "preprocessing": {
+    "graph_log1p_columns": ["OUT_PKTS", "OUT_BYTES"],
+    "invalid_value_rule": "Reject missing, nonfinite or negative inputs in the two log1p columns. Reject nonfinite final feature vectors.",
+    "fit_scope": "Fit the baseline TargetEncoder with train labels and fit both scalers on train. Apply log1p before fitting the two-column graph scaler.",
+    "direct_flow": "Every probe gets the same baseline-standardized direct x_i. Raw row IDs remain external metadata."
+  },
+  "message_cap": {
+    "location": "After W_msg and before attention multiplication in the inference encoder. The training-only generative GAT retains standard messages.",
+    "quantile": 0.99,
+    "epsilon": 1e-12,
+    "calibration": "For each paired seed, pool raw, unweighted message norms from both training chunks at baseline initialization. Use the same fixed per-head caps in both clipped arms during train and inference.",
+    "telemetry": "Per-head raw norm exceedance count, total arcs and fraction"
+  },
+  "fixed_training_behavior": "Use the existing detached edge-loss route with the inherited pair-mean adapter and generator. Pair initialization, subgraphs, optimizer budget and readout minibatches.",
+  "readouts": {
+    "primary": "mlp_pair_flow",
+    "secondary": "linear_pair",
+    "references": ["mlp_flow_only", "matched_zero_epoch"]
+  },
+  "development_budget_planned": {"optimizer_steps": 60, "head_steps": 500},
+  "smoke": {
+    "devices": ["cpu", "cuda"],
+    "input": "in-memory synthetic rows",
+    "model_seed": 17,
+    "encoder_updates_per_arm": 2,
+    "subgraphs_per_update": 4,
+    "readout_updates_per_probe": 1,
+    "confirmation_data_access": false,
+    "cuda_scope": "In-memory synthetic smoke only"
+  }
+}

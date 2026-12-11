@@ -1,0 +1,15 @@
+{
+  "scope": "Development validation, frozen evaluation only",
+  "selection": {
+    "highest_volume_targets": 4,
+    "middle_ranked_targets": 2,
+    "minimum_original_flows": 32,
+    "tie_break": "Socket name, ascending",
+    "control_seed": 20261211,
+    "context_rule": "Use the trained baseline encoder. Rank incoming original and mirror arcs by highest attention across heads, then weighted message norm, then original row ID. Sample a different row at that target among the closest other-endpoint degrees, preferring the same arc direction.",
+    "uses_validation_labels_or_errors": false
+  },
+  "conditions": ["intact", "high_attention_omitted", "degree_matched_omitted"],
+  "evaluation": "Reuse identical original queries and direct flow features for all arms and conditions. Save ordered-pair groups, accuracy, macro-F1, Benign FPR, per-class results, reverse logit deltas, target and common-cohort scores, and paired flips and harm.",
+  "confirmation_data_access": false
+}
