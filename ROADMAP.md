@@ -1,5 +1,13 @@
 # NEGSC Baseline — Pre-Integration Roadmap
 
+> **Development baseline complete across seeds 1–3.** Flow-only outperformed
+> the native flow-aware baseline at all three seeds. The primary paired
+> harmful-context scores were 0, 0 and 0.0062 percentage points on the locked
+> validation split, below the proposed gate. The original linear head remained
+> context-sensitive. See the [development record](experiments/endpoint_pilot/DEVELOPMENT_RESULTS.md)
+> for split provenance, the six validation destinations and GPU profiles.
+> Real-data repair runs remain pending and confirmation is reserved.
+
 > **Attention/context mechanism confirmed for the saved checkpoint — 2026-12-09.**
 > Benign test flow `row_id=675337` has OUT_PKTS/OUT_BYTES far beyond training
 > maxima and receives FP32 attention weight 1.0 in head 0 at the native target.
