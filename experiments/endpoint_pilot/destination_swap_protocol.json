@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "date": "2026-12-09",
+  "experiment": "Frozen-readout destination-embedding replacement diagnostic",
+  "target_endpoint": "192.168.100.5:80",
+  "topology": "native",
+  "readout": "mlp_pair_flow",
+  "prefixes": ["native_0_epochs", "native_pilot_trained"],
+  "original_test_flows": 339342,
+  "target_original_flows": 96470,
+  "embedding_dimensions": 39,
+  "inference_batch_size": 8192,
+  "conditions": ["original_test_embedding", "identity_replacement_control", "same_encoder_train_destination_embedding"],
+  "intervention": "For original-direction flows whose destination is the fixed target, replace only the destination half of the frozen endpoint-pair readout input with the target node's saved training-graph embedding from the same encoder. Leave source embeddings and flow features unchanged. Do not update node caches or other flow inputs.",
+  "selection": "Exploratory follow-up to post-hoc destination error localization. Target and both encoder states fixed before execution; no search over endpoints, vectors, heads or parameters.",
+  "fixed": ["Saved encoder weights and embeddings", "Saved readout weights", "Saved TargetEncoder and StandardScaler", "Original CSV row IDs and labels", "All source embeddings", "Every flow feature vector", "All non-target readout inputs"],
+  "training_steps": 0,
+  "preprocessing_fit_calls": 0,
+  "stage3": false,
+  "stage4": false,
+  "evaluation": ["Overall, target and outside-target accuracy, macro-F1, weighted-F1, Benign FPR, cross-entropy and per-class metrics", "Single/repeated/conflict pair-group metrics", "Confusion matrices", "Corrected and harmed predictions and class transitions", "Exact original test-logit replay", "Identity-control replay", "Exact outside-target logit invariance", "Input and weight immutability", "Runtime and peak CUDA allocated/reserved memory"],
+  "interpretation": "Measures the frozen classifier's response to a single input-component substitution. The mixed-context input is not a replay of a realizable graph. This is not a benchmark improvement, an encoder fix, or proof of the attention/outlier mechanism. Test labels are used only for post-hoc evaluation."
+}

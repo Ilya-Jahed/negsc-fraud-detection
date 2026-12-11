@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "date": "2026-12-09",
+  "experiment": "Frozen-encoder attention trace and graph-context intervention",
+  "target_endpoint": "192.168.100.5:80",
+  "suspect_row_id": 675337,
+  "prefixes": ["native_0_epochs", "native_pilot_trained"],
+  "readout": "mlp_pair_flow",
+  "conditions": ["original", "remove_suspect_context", "remove_matched_random_context", "cap_suspect_context_features"],
+  "cap_features": ["OUT_PKTS", "OUT_BYTES"],
+  "cap_rule": "Cap only these two values of the suspect flow in both graph arcs to the respective maximum scaled value in the original training split. Do not change any query feature vector or fitted preprocessing object.",
+  "random_control_seed": 20261209,
+  "random_control_rule": "Choose one other original-direction flow into the same target, matching the suspect source node's incoming multigraph degree where possible; otherwise use the closest degree. Select uniformly with the fixed seed, without labels. Remove both arcs of this flow only.",
+  "query_unit": "All 339342 original test CSV flows, including removed context rows; also report metrics excluding each altered context row. Never count reverse arcs as extra queries.",
+  "selection": "Exploratory follow-up. A preceding label-free attention probe identified the suspect row and its two extreme score contributions; conditions are fixed before evaluating intervention accuracy. No endpoint, feature, threshold or condition is selected by intervention test scores.",
+  "trace": "Run the original GAT with observational callbacks capturing actual CUDA attention logits, attention weights and message aggregates at the target. Trace full train/test baseline graphs and all modified test graphs. Compare baseline embeddings and predictions to saved artifacts.",
+  "fixed": ["All encoder and readout weights", "Original query row IDs and labels", "All direct readout flow features", "Saved preprocessing", "All non-intervened graph feature values"],
+  "optimizer_steps": 0,
+  "preprocessing_fit_calls": 0,
+  "stage3": false,
+  "stage4": false,
+  "interpretation": "These are frozen-model graph-context diagnostics, not benchmark improvements or adopted fixes. Removing a context row does not remove its evaluation query. Capturing a mechanism in this checkpoint does not establish multi-seed or cross-dataset generality."
+}
